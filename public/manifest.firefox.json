@@ -70,11 +70,13 @@
     "<all_urls>",
     "storage",
     "contextMenus",
+    "webNavigation",
     "scripting",
     "declarativeNetRequest"
   ],
   "optional_permissions": [
-    "clipboardRead"
+    "clipboardRead",
+    "bookmarks"
   ],
   "icons": {
     "16": "images/logo16.png",

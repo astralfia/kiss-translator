@@ -94,12 +94,14 @@
     "offscreen",
     "tts",
     "contextMenus",
+    "webNavigation",
     "scripting",
     "declarativeNetRequest",
     "declarativeNetRequestWithHostAccess"
   ],
   "optional_permissions": [
-    "clipboardRead"
+    "clipboardRead",
+    "bookmarks"
   ],
   "host_permissions": [
     "<all_urls>"

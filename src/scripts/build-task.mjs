@@ -101,7 +101,12 @@ try {
       const manifest = await fs.readJson(manifestPath);
       manifest.optional_permissions = (
         manifest.optional_permissions || []
-      ).filter((permission) => permission !== "clipboardRead");
+      ).filter(
+        (permission) => !["clipboardRead", "bookmarks"].includes(permission)
+      );
+      manifest.permissions = manifest.permissions.filter(
+        (permission) => permission !== "webNavigation"
+      );
       if (manifest.optional_permissions.length === 0) {
         delete manifest.optional_permissions;
       }

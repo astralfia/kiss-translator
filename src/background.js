@@ -100,7 +100,13 @@ import { restoreFileTranslationBridges } from "./fileTranslation/bridgeRecovery"
 import { ensureYoutubeBridgeRegistered } from "./libs/youtubeBridgeRegistration";
 import { installAsrCacheBackend } from "./subtitle/asr/cacheBackground";
 
+import {
+  bookmarkConfigSupported,
+  installBookmarkNavigation,
+} from "./libs/bookmarkConfig";
+
 globalThis.__KISS_CONTEXT__ = "background";
+if (bookmarkConfigSupported) installBookmarkNavigation(browser);
 const diagnostics = createDiagnosticsBackend({
   browser,
   getLevel: async () => (await getSettingWithDefault()).logLevel ?? 1,

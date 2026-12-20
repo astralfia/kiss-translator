@@ -1,4 +1,4 @@
-import { Fragment, useId, useState } from "react";
+import { Fragment, useCallback, useEffect, useId, useState } from "react";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
@@ -28,6 +28,14 @@ import {
 } from "../../libs/overviewBackup";
 import { downloadBlobFile } from "../../libs/utils";
 import UploadButton from "./UploadButton";
+import { useInRouterContext, useLocation, useNavigate } from "react-router-dom";
+import BookmarkExport from "./BookmarkExport";
+import {
+  BOOKMARK_QUERY,
+  bookmarkConfigSupported,
+  decodeConfigBookmark,
+  isBookmarkPayload,
+} from "../../libs/bookmarkConfig";
 
 function BackupScope({ groups, selected, onChange, summary, backup, busy }) {
   const i18n = useI18n();
@@ -149,7 +157,14 @@ function BackupDialog({ backup, name, summary, groups, onClose, onUnlock }) {
     setError("");
     try {
       if (locked) {
-        await onUnlock(await unlockOverviewBackup(backup.text, password), name);
+        const unlocked = backup.bookmarkToken
+          ? parseOverviewBackup(
+              await decodeConfigBookmark(backup.bookmarkToken, password)
+            )
+          : await unlockOverviewBackup(backup.text, password);
+        if (backup.bookmarkToken && !unlocked.format)
+          throw new Error("Invalid bookmark backup");
+        await onUnlock(unlocked, name);
         return;
       }
       if (backup) {
@@ -189,13 +204,22 @@ function BackupDialog({ backup, name, summary, groups, onClose, onUnlock }) {
       aria-labelledby={titleId}
     >
       <DialogTitle id={titleId}>
-        {i18n(backup ? "backup_import" : "backup_export")}
+        {i18n(
+          backup?.bookmarkToken
+            ? "bookmark_import_title"
+            : backup
+              ? "backup_import"
+              : "backup_export"
+        )}
       </DialogTitle>
       <DialogContent
         dividers
         sx={{ overscrollBehavior: "contain", px: { xs: 1.5, sm: 3 } }}
       >
         <Stack spacing={1.5}>
+          {backup?.bookmarkToken && (
+            <Alert severity="info">{i18n("bookmark_unlock_hint")}</Alert>
+          )}
           {name && (
             <Typography
               variant="body2"
@@ -338,8 +362,31 @@ function BackupDialog({ backup, name, summary, groups, onClose, onUnlock }) {
   );
 }
 
+function BookmarkImportEntry({ onOpen }) {
+  const { pathname, search } = useLocation();
+  const navigate = useNavigate();
+  useEffect(() => {
+    const params = new URLSearchParams(search);
+    const token = params.get(BOOKMARK_QUERY);
+    if (token === null) return;
+    // 不把密文保留在设置页地址。组件状态仅用于之后的人为解锁操作。
+    params.delete(BOOKMARK_QUERY);
+    navigate({ pathname, search: params.toString() }, { replace: true });
+    if (isBookmarkPayload(token)) onOpen(token);
+  }, [navigate, onOpen, pathname, search]);
+  return null;
+}
+
 export default function OverviewBackup() {
   const [dialog, setDialog] = useState(null);
+  const [bookmarkExport, setBookmarkExport] = useState(false);
+  const inRouter = useInRouterContext();
+  const openBookmark = useCallback((token) => {
+    setDialog({
+      backup: { encrypted: true, bookmarkToken: token },
+      groups: [],
+    });
+  }, []);
   const [loading, setLoading] = useState(false);
   const alert = useAlert();
   const i18n = useI18n();
@@ -389,6 +436,21 @@ export default function OverviewBackup() {
       >
         {i18n("backup_export")}
       </LoadingButton>
+      {bookmarkConfigSupported && inRouter && (
+        <BookmarkImportEntry onOpen={openBookmark} />
+      )}
+      {bookmarkConfigSupported && (
+        <Button
+          size="small"
+          variant="outlined"
+          onClick={() => setBookmarkExport(true)}
+        >
+          {i18n("bookmark_export")}
+        </Button>
+      )}
+      {bookmarkExport && (
+        <BookmarkExport onClose={() => setBookmarkExport(false)} />
+      )}
       {dialog && (
         <BackupDialog
           key={dialog.backup?.encrypted ? "unlock" : "scope"}
